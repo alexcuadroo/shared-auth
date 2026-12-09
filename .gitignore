@@ -8,3 +8,6 @@ coverage
 
 .tmp-*
 *.tgz
+
+# credenciales locales del registry
+.npmrc
