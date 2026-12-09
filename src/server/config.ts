@@ -75,13 +75,13 @@ export function toHeaders(input: HeadersInit | Request): Headers {
  * Headers de la petición actual.
  *
  * El SDK core no depende de Next: el caller debe pasarlos. Para Next App Router
- * existe el entrypoint `@edualex/auth/server/next`, que los resuelve con
+ * existe el entrypoint `@alexcuadroo/auth/server/next`, que los resuelve con
  * `next/headers()`.
  */
 export function resolveRequestHeaders(options: ServerAuthOptions): Headers {
   if (!options.headers) {
     throw new AuthServiceError(
-      "Faltan los headers de la petición. En Next usá @edualex/auth/server/next; en otros frameworks pasá options.headers.",
+      "Faltan los headers de la petición. En Next usá @alexcuadroo/auth/server/next; en otros frameworks pasá options.headers.",
     );
   }
   return toHeaders(options.headers);

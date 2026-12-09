@@ -20,7 +20,7 @@ export type { AppAccessOptions, ServerAuthOptions } from "./config.js";
 export { AuthError, AuthServiceError } from "./errors.js";
 
 /**
- * SDK de servidor de @edualex/auth.
+ * SDK de servidor de @alexcuadroo/auth.
  *
  * - `getServerSession()`: sesión tipada del usuario actual.
  * - `getAppAccess()`: decisión de acceso a esta app (membresía, plan, roles,

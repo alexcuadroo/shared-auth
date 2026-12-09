@@ -19,7 +19,7 @@ import {
  * Toma automáticamente los headers de la request actual con `next/headers()` y
  * delega en el SDK core. Si la app pasa `headers` explícitos, se respetan.
  *
- *   import { requirePermission } from "@edualex/auth/server/next";
+ *   import { requirePermission } from "@alexcuadroo/auth/server/next";
  *   const access = await requirePermission("dashboard.read");
  */
 export type { AppAccessOptions, ServerAuthOptions } from "./index.js";

@@ -7,7 +7,7 @@ import {
 import { passkeyClient } from "@better-auth/passkey/client";
 
 /**
- * Cliente de navegador de @edualex/auth.
+ * Cliente de navegador de @alexcuadroo/auth.
  *
  * Es una instancia de Better Auth apuntando al servidor central. No contiene
  * secretos: solo usa la URL pública y la cookie de sesión.
@@ -55,7 +55,7 @@ export function createEduAlexAuthClient(
   const baseURL = options.baseURL?.trim() || process.env.NEXT_PUBLIC_AUTH_URL?.trim();
   if (!baseURL) {
     throw new Error(
-      "[@edualex/auth] Falta NEXT_PUBLIC_AUTH_URL. Configurala con la URL pública del servicio de auth.",
+      "[@alexcuadroo/auth] Falta NEXT_PUBLIC_AUTH_URL. Configurala con la URL pública del servicio de auth.",
     );
   }
 

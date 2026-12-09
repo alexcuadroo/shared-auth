@@ -1,15 +1,15 @@
-# @edualex/auth
+# @alexcuadroo/auth
 
 SDK de autenticación y autorización para las aplicaciones del ecosistema
 `*.devalex.lat`. Es un cliente remoto de **auth-v2**: no contiene una segunda
 instancia de Better Auth ni acceso a PostgreSQL.
 
-- **`@edualex/auth/client`** → login, registro, logout, sesión y passkeys en el
+- **`@alexcuadroo/auth/client`** → login, registro, logout, sesión y passkeys en el
   navegador.
-- **`@edualex/auth/server/next`** → `getServerSession`, `getAppAccess`,
+- **`@alexcuadroo/auth/server/next`** → `getServerSession`, `getAppAccess`,
   `requireAuth` y `requirePermission` para Next App Router (toma los headers
   de la request automáticamente).
-- **`@edualex/auth/server`** → el mismo SDK para otros frameworks; hay que
+- **`@alexcuadroo/auth/server`** → el mismo SDK para otros frameworks; hay que
   pasarle los headers de la petición.
 
 ## Instalación
@@ -17,20 +17,20 @@ instancia de Better Auth ni acceso a PostgreSQL.
 El paquete se publica en **GitHub Packages**. Creá un `.npmrc` en la app:
 
 ```ini
-@edualex:registry=https://npm.pkg.github.com
+@alexcuadroo:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
 
 Luego:
 
 ```bash
-pnpm add @edualex/auth
+pnpm add @alexcuadroo/auth
 ```
 
 > **Scope:** GitHub Packages exige que el scope coincida con el owner del
-> repositorio. Para publicar `@edualex/auth` tiene que existir la organización
-> de GitHub `edualex`. Si el repo vive en una cuenta personal, cambiá el scope
-> (por ejemplo `@alexcuadroo/auth`) en `package.json` y en el `.npmrc`.
+> repositorio. `@alexcuadroo` coincide con la cuenta personal `alexcuadroo`.
+> Si el paquete se mueve a una organización, hay que actualizar el scope en
+> `package.json` y en el `.npmrc`.
 
 ## Variables de entorno de la app
 
@@ -52,7 +52,7 @@ AUTH_TIMEOUT_MS=3000
 ```tsx
 "use client";
 
-import { getAuthClient } from "@edualex/auth/client";
+import { getAuthClient } from "@alexcuadroo/auth/client";
 
 const auth = getAuthClient();
 
@@ -99,13 +99,13 @@ getAuthClient({ onTwoFactorRedirect: () => { window.location.href = "/2fa"; } })
 
 ## Servidor (Next.js App Router)
 
-Usá siempre `@edualex/auth/server/next`: resuelve la cookie de la request con
+Usá siempre `@alexcuadroo/auth/server/next`: resuelve la cookie de la request con
 `next/headers()`.
 
 ### Server Component
 
 ```tsx
-import { requirePermission } from "@edualex/auth/server/next";
+import { requirePermission } from "@alexcuadroo/auth/server/next";
 
 export default async function DashboardPage() {
   const access = await requirePermission("dashboard.read");
@@ -129,7 +129,7 @@ export default async function DashboardPage() {
 
 ```ts
 import { NextResponse } from "next/server";
-import { getAppAccessWithHeaders } from "@edualex/auth/server/next";
+import { getAppAccessWithHeaders } from "@alexcuadroo/auth/server/next";
 
 export async function GET() {
   const { access, setCookies } = await getAppAccessWithHeaders();
@@ -168,10 +168,10 @@ entorno.
 
 ### Otros frameworks
 
-Usá `@edualex/auth/server` y pasá los headers de la petición:
+Usá `@alexcuadroo/auth/server` y pasá los headers de la petición:
 
 ```ts
-import { getAppAccess } from "@edualex/auth/server";
+import { getAppAccess } from "@alexcuadroo/auth/server";
 
 const access = await getAppAccess({
   headers: new Headers({ cookie: request.headers.cookie ?? "" }),
@@ -184,7 +184,7 @@ sesión ni deja pasar.
 ### Manejo de errores
 
 ```ts
-import { AuthError, AuthServiceError } from "@edualex/auth/server/next";
+import { AuthError, AuthServiceError } from "@alexcuadroo/auth/server/next";
 
 try {
   await requirePermission("users.read");
@@ -203,7 +203,7 @@ try {
 
 ## Seguridad
 
-- **`@edualex/auth/server` importa `server-only`**: Next falla el build si se
+- **`@alexcuadroo/auth/server` importa `server-only`**: Next falla el build si se
   importa desde un Client Component.
 - El `AUTH_SERVICE_TOKEN` nunca se envía al navegador.
 - Las llamadas servidor-servidor usan `AUTH_INTERNAL_URL` y tienen timeout.
