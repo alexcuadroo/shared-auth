@@ -151,6 +151,27 @@ export async function GET() {
 }
 ```
 
+### Listar las apps del usuario
+
+```tsx
+import { getUserApps } from "@alexcuadroo/auth/server/next";
+
+export default async function AppsPage() {
+  const apps = await getUserApps();
+
+  return (
+    <ul>
+      {apps.map(({ app, plan, roles }) => (
+        <li key={app.id}>
+          {app.name} — {plan?.name ?? "sin plan"} —{" "}
+          {roles.map((role) => role.name).join(", ")}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
 ### Funciones disponibles
 
 | Función | Devuelve | Lanza |
@@ -159,6 +180,7 @@ export async function GET() {
 | `getServerSessionWithHeaders()` | `{ session, setCookies }` | idem |
 | `getAppAccess()` | `AppAccess` (aunque `allowed` sea `false`) | `AuthServiceError` si el auth no responde |
 | `getAppAccessWithHeaders()` | `{ access, setCookies }` | idem |
+| `getUserApps()` | `UserApp[]` con las apps accesibles | `AuthServiceError` |
 | `requireAuth()` | `Session` | `AuthError(401/403)` |
 | `requirePermission(perm)` | `AppAccess` | `AuthError(401/403)` |
 

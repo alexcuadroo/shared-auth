@@ -6,6 +6,7 @@ import {
   getAppAccess,
   getAppAccessWithHeaders,
   getServerSession,
+  getUserApps,
   requireAuth,
   requirePermission,
 } from "../src/server/index.js";
@@ -81,6 +82,70 @@ function captureFetch(...responses: Response[]): {
 }
 
 const cookieHeaders = new Headers({ cookie: "authv2.session_token=abc" });
+
+test("getUserApps lista las apps accesibles del usuario", async () => {
+  const apps = [
+    {
+      app: {
+        id: "app1",
+        slug: "auth-test",
+        name: "App de prueba",
+        domain: "testv2.devalex.lat",
+        status: "active",
+        authzVersion: 9,
+      },
+      plan: { slug: "pro", name: "Pro" },
+      roles: [{ slug: "editor", name: "Editor" }],
+      permissions: ["dashboard.read", "users.read"],
+    },
+  ];
+
+  const { calls, fetchImpl } = captureFetch(
+    jsonResponse({ authenticated: true, apps }),
+  );
+
+  const result = await getUserApps({
+    authUrl: AUTH_URL,
+    serviceToken: "service-token",
+    headers: cookieHeaders,
+    fetch: fetchImpl,
+  });
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].app.slug, "auth-test");
+  assert.equal(calls[0].url, `${AUTH_URL}/api/internal/apps`);
+  assert.equal(calls[0].init.method, "GET");
+  assert.equal(
+    (calls[0].init.headers as Record<string, string>).authorization,
+    "Bearer service-token",
+  );
+});
+
+test("getUserApps devuelve [] si no hay sesión", async () => {
+  const { fetchImpl } = captureFetch(
+    jsonResponse({ authenticated: false, apps: [] }),
+  );
+  const result = await getUserApps({
+    authUrl: AUTH_URL,
+    serviceToken: "service-token",
+    headers: new Headers(),
+    fetch: fetchImpl,
+  });
+  assert.deepEqual(result, []);
+});
+
+test("getUserApps falla cerrado con token inválido", async () => {
+  await assert.rejects(
+    () =>
+      getUserApps({
+        authUrl: AUTH_URL,
+        serviceToken: "bad-token",
+        headers: cookieHeaders,
+        fetch: captureFetch(jsonResponse({ error: "invalid_service_token" }, 401)).fetchImpl,
+      }),
+    (error) => error instanceof AuthServiceError && error.status === 401,
+  );
+});
 
 test("getServerSession sin headers lanza un error de configuración", async () => {
   await assert.rejects(

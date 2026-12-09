@@ -5,6 +5,8 @@ import type {
   AppAccessReason,
   Session,
   SessionUser,
+  UserApp,
+  UserAppsResponse,
 } from "../types.js";
 import {
   fetchAuthJson,
@@ -142,6 +144,45 @@ export async function getAppAccess(
   options: AppAccessOptions = {},
 ): Promise<AppAccess> {
   return (await getAppAccessWithHeaders(options)).access;
+}
+
+/**
+ * Apps a las que el usuario actual tiene membresía activa.
+ * Útil para un selector/listado de aplicaciones dentro de la app.
+ */
+export async function getUserApps(
+  options: ServerAuthOptions = {},
+): Promise<UserApp[]> {
+  const serviceToken = resolveServiceToken(options);
+  const headers = resolveRequestHeaders(options);
+  const cookie = headers.get("cookie");
+  const base = resolveBaseUrl(options);
+
+  const { data, status } = await fetchAuthJson<UserAppsResponse>(
+    `${base}/api/internal/apps`,
+    {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${serviceToken}`,
+        ...(cookie ? { cookie } : {}),
+      },
+    },
+    options,
+  );
+
+  if (status === 401) {
+    throw new AuthServiceError("El token de servicio fue rechazado.", { status });
+  }
+  if (status === 403) {
+    throw new AuthServiceError("El token de servicio no está autorizado.", { status });
+  }
+  if (status < 200 || status >= 300) {
+    throw new AuthServiceError("El servicio de auth falló al listar las apps.", {
+      status,
+    });
+  }
+
+  return data?.apps ?? [];
 }
 
 /**

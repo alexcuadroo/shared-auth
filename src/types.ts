@@ -96,6 +96,19 @@ export type AppAccess = {
   membership?: MembershipSnapshot;
 };
 
+/** App accesible para el usuario, usada por la pantalla "Mis apps". */
+export type UserApp = {
+  app: AppSnapshot & { domain: string | null };
+  plan: AppPlan | null;
+  roles: AppRole[];
+  permissions: string[];
+};
+
+export type UserAppsResponse = {
+  authenticated: boolean;
+  apps: UserApp[];
+};
+
 /** Resultado con los `Set-Cookie` de una posible renovación de sesión. */
 export type AppAccessResult = {
   access: AppAccess;

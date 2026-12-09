@@ -1,12 +1,13 @@
 import "server-only";
 
 import { headers as nextHeaders } from "next/headers";
-import type { AppAccess, Session } from "../types.js";
+import type { AppAccess, Session, UserApp } from "../types.js";
 import {
   getAppAccess as coreGetAppAccess,
   getAppAccessWithHeaders as coreGetAppAccessWithHeaders,
   getServerSession as coreGetServerSession,
   getServerSessionWithHeaders as coreGetServerSessionWithHeaders,
+  getUserApps as coreGetUserApps,
   requireAuth as coreRequireAuth,
   requirePermission as coreRequirePermission,
   type AppAccessOptions,
@@ -56,6 +57,12 @@ export async function getAppAccess(
   options: AppAccessOptions = {},
 ): Promise<AppAccess> {
   return coreGetAppAccess(await withHeaders(options));
+}
+
+export async function getUserApps(
+  options: ServerAuthOptions = {},
+): Promise<UserApp[]> {
+  return coreGetUserApps(await withHeaders(options));
 }
 
 export async function requireAuth(
