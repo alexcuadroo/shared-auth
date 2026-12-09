@@ -51,7 +51,7 @@ function reasonOr(
 export async function getServerSessionWithHeaders(
   options: ServerAuthOptions = {},
 ): Promise<{ session: Session | null; setCookies: string[] }> {
-  const headers = await resolveRequestHeaders(options);
+  const headers = resolveRequestHeaders(options);
   const cookie = headers.get("cookie");
   if (!cookie) return { session: null, setCookies: [] };
 
@@ -95,7 +95,7 @@ export async function getAppAccessWithHeaders(
   }
 
   const serviceToken = resolveServiceToken(options);
-  const headers = await resolveRequestHeaders(options);
+  const headers = resolveRequestHeaders(options);
   const cookie = headers.get("cookie");
   const base = resolveBaseUrl(options);
 

@@ -71,35 +71,20 @@ export function toHeaders(input: HeadersInit | Request): Headers {
   return new Headers(input);
 }
 
-type HeadersLike = {
-  forEach(callback: (value: string, key: string) => void): void;
-};
-
 /**
- * Headers de la petición actual. En Next se obtienen de `next/headers`; en
- * otros entornos se deben pasar explícitamente en `options.headers`.
+ * Headers de la petición actual.
+ *
+ * El SDK core no depende de Next: el caller debe pasarlos. Para Next App Router
+ * existe el entrypoint `@edualex/auth/server/next`, que los resuelve con
+ * `next/headers()`.
  */
-export async function resolveRequestHeaders(
-  options: ServerAuthOptions,
-): Promise<Headers> {
-  if (options.headers) return toHeaders(options.headers);
-
-  try {
-    // Import dinámico por nombre para que el paquete compile sin depender de
-    // los tipos internos de Next. En runtime, Next Resuelve `next/headers`.
-    const moduleName = "next/headers";
-    const nextHeaders = (await import(moduleName)) as {
-      headers: () => Promise<HeadersLike>;
-    };
-    const incoming = await nextHeaders.headers();
-    const out = new Headers();
-    incoming.forEach((value, key) => out.append(key, value));
-    return out;
-  } catch {
-    // Sin Next (o fuera de una request): no hay cookies que reenviar. El caller
-    // debe pasar `headers` si su framework no es Next.
-    return new Headers();
+export function resolveRequestHeaders(options: ServerAuthOptions): Headers {
+  if (!options.headers) {
+    throw new AuthServiceError(
+      "Faltan los headers de la petición. En Next usá @edualex/auth/server/next; en otros frameworks pasá options.headers.",
+    );
   }
+  return toHeaders(options.headers);
 }
 
 export type AuthJsonResponse<T> = {

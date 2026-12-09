@@ -14,9 +14,6 @@ importers:
       better-auth:
         specifier: 1.7.29
         version: 1.7.29(next@16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      next:
-        specifier: '>=16'
-        version: 16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
@@ -27,6 +24,9 @@ importers:
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
+      next:
+        specifier: 16.4.6
+        version: 16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1

@@ -6,8 +6,11 @@ instancia de Better Auth ni acceso a PostgreSQL.
 
 - **`@edualex/auth/client`** → login, registro, logout, sesión y passkeys en el
   navegador.
-- **`@edualex/auth/server`** → `getServerSession`, `getAppAccess`,
-  `requireAuth` y `requirePermission` para Server Components y Route Handlers.
+- **`@edualex/auth/server/next`** → `getServerSession`, `getAppAccess`,
+  `requireAuth` y `requirePermission` para Next App Router (toma los headers
+  de la request automáticamente).
+- **`@edualex/auth/server`** → el mismo SDK para otros frameworks; hay que
+  pasarle los headers de la petición.
 
 ## Instalación
 
@@ -96,10 +99,13 @@ getAuthClient({ onTwoFactorRedirect: () => { window.location.href = "/2fa"; } })
 
 ## Servidor (Next.js App Router)
 
+Usá siempre `@edualex/auth/server/next`: resuelve la cookie de la request con
+`next/headers()`.
+
 ### Server Component
 
 ```tsx
-import { requirePermission } from "@edualex/auth/server";
+import { requirePermission } from "@edualex/auth/server/next";
 
 export default async function DashboardPage() {
   const access = await requirePermission("dashboard.read");
@@ -123,7 +129,7 @@ export default async function DashboardPage() {
 
 ```ts
 import { NextResponse } from "next/server";
-import { getAppAccessWithHeaders } from "@edualex/auth/server";
+import { getAppAccessWithHeaders } from "@edualex/auth/server/next";
 
 export async function GET() {
   const { access, setCookies } = await getAppAccessWithHeaders();
@@ -160,10 +166,25 @@ Todas aceptan `options` para override de `appSlug`, `headers`, `serviceToken`,
 `internalUrl`, `authUrl` y `timeoutMs`. Si se omiten, usan las variables de
 entorno.
 
+### Otros frameworks
+
+Usá `@edualex/auth/server` y pasá los headers de la petición:
+
+```ts
+import { getAppAccess } from "@edualex/auth/server";
+
+const access = await getAppAccess({
+  headers: new Headers({ cookie: request.headers.cookie ?? "" }),
+});
+```
+
+Sin `options.headers`, el SDK core lanza `AuthServiceError`: no inventa una
+sesión ni deja pasar.
+
 ### Manejo de errores
 
 ```ts
-import { AuthError, AuthServiceError } from "@edualex/auth/server";
+import { AuthError, AuthServiceError } from "@edualex/auth/server/next";
 
 try {
   await requirePermission("users.read");

@@ -82,6 +82,14 @@ function captureFetch(...responses: Response[]): {
 
 const cookieHeaders = new Headers({ cookie: "authv2.session_token=abc" });
 
+test("getServerSession sin headers lanza un error de configuración", async () => {
+  await assert.rejects(
+    () => getServerSession({ authUrl: AUTH_URL }),
+    (error) =>
+      error instanceof AuthServiceError && /headers/i.test(error.message),
+  );
+});
+
 test("getServerSession devuelve la sesión y reenvía la cookie", async () => {
   const { calls, fetchImpl } = captureFetch(jsonResponse(session));
   const result = await getServerSession({
