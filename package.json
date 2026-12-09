@@ -1,6 +1,6 @@
 {
   "name": "@alexcuadroo/auth",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "SDK de autenticación y autorización para aplicaciones del ecosistema devalex.lat",
   "license": "UNLICENSED",
   "private": false,

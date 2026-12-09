@@ -40,14 +40,37 @@ type ClientPlugins = [
   ReturnType<typeof twoFactorClient>,
 ];
 
-/**
- * Cliente tipado con los plugins de auth-v2. La anotación explícita evita que
- * el `.d.ts` dependa de tipos internos de zod que TypeScript no puede nombrar.
- */
-export type EduAlexAuthClient = ReactAuthClient<{
+type AuthResponse<T = unknown> = {
+  data: T | null;
+  error: { code?: string; message?: string; status?: number } | null;
+};
+
+type UsernameSignIn = (data: {
+  username: string;
+  password: string;
+  rememberMe?: boolean;
+  callbackURL?: string;
+}) => Promise<
+  AuthResponse<{ user?: unknown; token?: string; twoFactorRedirect?: boolean }>
+>;
+
+type BaseClient = ReactAuthClient<{
   baseURL: string;
   plugins: ClientPlugins;
 }>;
+
+/**
+ * Cliente tipado con los plugins de auth-v2. La anotación explícita evita que
+ * el `.d.ts` dependa de tipos internos de zod que TypeScript no puede nombrar.
+ *
+ * El helper `ReactAuthClient` no infiere `signIn.username` a partir del tuple
+ * de plugins, así que se agrega explícitamente.
+ */
+export type EduAlexAuthClient = BaseClient & {
+  signIn: BaseClient["signIn"] & {
+    username: UsernameSignIn;
+  };
+};
 
 export function createEduAlexAuthClient(
   options: CreateEduAlexAuthClientOptions = {},
@@ -83,7 +106,7 @@ export function createEduAlexAuthClient(
     // Spread de un tuple readonly a un array mutable: conserva la inferencia
     // de los métodos de cada plugin.
     plugins: [...plugins],
-  });
+  }) as unknown as EduAlexAuthClient;
 }
 
 let defaultClient: EduAlexAuthClient | null = null;
