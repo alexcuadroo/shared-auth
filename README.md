@@ -1,7 +1,7 @@
 # @alexndh/auth
 
 SDK de autenticación y autorización para las aplicaciones del ecosistema
-`*.devalex.lat`. Es un cliente remoto de **auth-v2**: no contiene una segunda
+`*.edualex.uy`. Es un cliente remoto de **auth-v2**: no contiene una segunda
 instancia de Better Auth ni acceso a PostgreSQL.
 
 - **`@alexndh/auth/client`** → login, registro, logout, sesión y passkeys en el
@@ -24,7 +24,7 @@ pnpm add @alexndh/auth
 ## Variables de entorno de la app
 
 ```dotenv
-NEXT_PUBLIC_AUTH_URL=https://authv2.devalex.lat
+NEXT_PUBLIC_AUTH_URL=https://auth.edualex.uy
 AUTH_INTERNAL_URL=http://auth-v2:3000
 AUTH_APP_SLUG=auth-test
 AUTH_SERVICE_TOKEN=token-de-esta-app

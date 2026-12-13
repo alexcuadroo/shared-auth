@@ -1,7 +1,7 @@
 {
   "name": "@alexndh/auth",
-  "version": "0.1.2",
-  "description": "SDK de autenticación y autorización para aplicaciones del ecosistema devalex.lat",
+  "version": "0.1.3",
+  "description": "SDK de autenticación y autorización para aplicaciones del ecosistema edualex.uy",
   "license": "MIT",
   "private": false,
   "type": "module",
