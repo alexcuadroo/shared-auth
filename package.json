@@ -1,8 +1,8 @@
 {
-  "name": "@alexcuadroo/auth",
+  "name": "@alexndh/auth",
   "version": "0.1.2",
   "description": "SDK de autenticación y autorización para aplicaciones del ecosistema devalex.lat",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": false,
   "type": "module",
   "main": "./dist/index.js",
@@ -12,9 +12,21 @@
     "type": "git",
     "url": "git+https://github.com/alexcuadroo/shared-auth.git"
   },
+  "homepage": "https://github.com/alexcuadroo/shared-auth#readme",
+  "bugs": {
+    "url": "https://github.com/alexcuadroo/shared-auth/issues"
+  },
+  "keywords": [
+    "auth",
+    "authentication",
+    "authorization",
+    "better-auth",
+    "edualex"
+  ],
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": {
@@ -73,7 +85,7 @@
     "pnpm": ">=12"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
   }
 }

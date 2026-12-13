@@ -1,36 +1,25 @@
-# @alexcuadroo/auth
+# @alexndh/auth
 
 SDK de autenticación y autorización para las aplicaciones del ecosistema
 `*.devalex.lat`. Es un cliente remoto de **auth-v2**: no contiene una segunda
 instancia de Better Auth ni acceso a PostgreSQL.
 
-- **`@alexcuadroo/auth/client`** → login, registro, logout, sesión y passkeys en el
+- **`@alexndh/auth/client`** → login, registro, logout, sesión y passkeys en el
   navegador.
-- **`@alexcuadroo/auth/server/next`** → `getServerSession`, `getAppAccess`,
+- **`@alexndh/auth/server/next`** → `getServerSession`, `getAppAccess`,
   `requireAuth` y `requirePermission` para Next App Router (toma los headers
   de la request automáticamente).
-- **`@alexcuadroo/auth/server`** → el mismo SDK para otros frameworks; hay que
+- **`@alexndh/auth/server`** → el mismo SDK para otros frameworks; hay que
   pasarle los headers de la petición.
 
 ## Instalación
 
-El paquete se publica en **GitHub Packages**. Creá un `.npmrc` en la app:
-
-```ini
-@alexcuadroo:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
-
-Luego:
+Una vez publicado, se instala desde el registry público de npm. No necesitás
+configurar un `.npmrc` especial ni usar un token de GitHub:
 
 ```bash
-pnpm add @alexcuadroo/auth
+pnpm add @alexndh/auth
 ```
-
-> **Scope:** GitHub Packages exige que el scope coincida con el owner del
-> repositorio. `@alexcuadroo` coincide con la cuenta personal `alexcuadroo`.
-> Si el paquete se mueve a una organización, hay que actualizar el scope en
-> `package.json` y en el `.npmrc`.
 
 ## Variables de entorno de la app
 
@@ -52,7 +41,7 @@ AUTH_TIMEOUT_MS=3000
 ```tsx
 "use client";
 
-import { getAuthClient } from "@alexcuadroo/auth/client";
+import { getAuthClient } from "@alexndh/auth/client";
 
 const auth = getAuthClient();
 
@@ -99,13 +88,13 @@ getAuthClient({ onTwoFactorRedirect: () => { window.location.href = "/2fa"; } })
 
 ## Servidor (Next.js App Router)
 
-Usá siempre `@alexcuadroo/auth/server/next`: resuelve la cookie de la request con
+Usá siempre `@alexndh/auth/server/next`: resuelve la cookie de la request con
 `next/headers()`.
 
 ### Server Component
 
 ```tsx
-import { requirePermission } from "@alexcuadroo/auth/server/next";
+import { requirePermission } from "@alexndh/auth/server/next";
 
 export default async function DashboardPage() {
   const access = await requirePermission("dashboard.read");
@@ -129,7 +118,7 @@ export default async function DashboardPage() {
 
 ```ts
 import { NextResponse } from "next/server";
-import { getAppAccessWithHeaders } from "@alexcuadroo/auth/server/next";
+import { getAppAccessWithHeaders } from "@alexndh/auth/server/next";
 
 export async function GET() {
   const { access, setCookies } = await getAppAccessWithHeaders();
@@ -154,7 +143,7 @@ export async function GET() {
 ### Listar las apps del usuario
 
 ```tsx
-import { getUserApps } from "@alexcuadroo/auth/server/next";
+import { getUserApps } from "@alexndh/auth/server/next";
 
 export default async function AppsPage() {
   const apps = await getUserApps();
@@ -190,10 +179,10 @@ entorno.
 
 ### Otros frameworks
 
-Usá `@alexcuadroo/auth/server` y pasá los headers de la petición:
+Usá `@alexndh/auth/server` y pasá los headers de la petición:
 
 ```ts
-import { getAppAccess } from "@alexcuadroo/auth/server";
+import { getAppAccess } from "@alexndh/auth/server";
 
 const access = await getAppAccess({
   headers: new Headers({ cookie: request.headers.cookie ?? "" }),
@@ -206,7 +195,7 @@ sesión ni deja pasar.
 ### Manejo de errores
 
 ```ts
-import { AuthError, AuthServiceError } from "@alexcuadroo/auth/server/next";
+import { AuthError, AuthServiceError } from "@alexndh/auth/server/next";
 
 try {
   await requirePermission("users.read");
@@ -225,7 +214,7 @@ try {
 
 ## Seguridad
 
-- **`@alexcuadroo/auth/server` importa `server-only`**: Next falla el build si se
+- **`@alexndh/auth/server` importa `server-only`**: Next falla el build si se
   importa desde un Client Component.
 - El `AUTH_SERVICE_TOKEN` nunca se envía al navegador.
 - Las llamadas servidor-servidor usan `AUTH_INTERNAL_URL` y tienen timeout.
@@ -246,12 +235,14 @@ pnpm build
 ## Publicación
 
 ```bash
-pnpm build
-pnpm publish --no-git-checks
+pnpm login
+pnpm whoami
+pnpm publish --access public
 ```
 
-Requiere `GITHUB_TOKEN` con permiso `write:packages` y que el scope del paquete
-coincida con el owner del repositorio (ver nota arriba).
+El usuario de npm debe tener acceso al scope `@alexndh`. El paquete está
+configurado para publicarse en `registry.npmjs.org` con acceso público. No
+requiere credenciales ni configuración de GitHub Packages.
 
 ## Fuera de alcance
 
