@@ -11,6 +11,8 @@ instancia de Better Auth ni acceso a PostgreSQL.
   de la request automáticamente).
 - **`@alexndh/auth/server`** → el mismo SDK para otros frameworks; hay que
   pasarle los headers de la petición.
+- **`getUserAppAccess(userId)`** (en ambos entrypoints de servidor) → acceso de
+  un usuario por id, sin cookie. Solo servidor-a-servidor.
 
 ## Instalación
 
@@ -172,10 +174,43 @@ export default async function AppsPage() {
 | `getUserApps()` | `UserApp[]` con las apps accesibles | `AuthServiceError` |
 | `requireAuth()` | `Session` | `AuthError(401/403)` |
 | `requirePermission(perm)` | `AppAccess` | `AuthError(401/403)` |
+| `getUserAppAccess(userId)` | `UserAppAccess` (aunque `allowed` sea `false`) | `AuthServiceError` |
 
 Todas aceptan `options` para override de `appSlug`, `headers`, `serviceToken`,
 `internalUrl`, `authUrl` y `timeoutMs`. Si se omiten, usan las variables de
 entorno.
+
+### Acceso por `userId` (servidor-a-servidor)
+
+Para procesos **sin sesión de navegador** —p. ej. un bot de Telegram o un job
+que actúa en nombre de un usuario ya identificado— `getUserAppAccess` consulta
+`POST /api/internal/authorize-user` con el token de servicio y el `userId` en el
+body. No envía cookie.
+
+```ts
+import { getUserAppAccess } from "@alexndh/auth/server";
+
+const access = await getUserAppAccess(userId, { permission: "ai.generate" });
+if (!access.allowed) {
+  // access.reason: "membership_missing", "permission_denied", ...
+}
+const plan = access.membership?.plan?.slug; // "gratis" | "plus" | "pro" | ...
+```
+
+Devuelve `UserAppAccess`: la misma forma que `AppAccess`, con
+`user?: { id, role, ... }`. Errores: 401 → token rechazado, 403 → el token no
+pertenece a esta app, otro no-2xx o respuesta sin `authenticated`/`allowed` →
+`AuthServiceError`.
+
+> ⚠️ **Nunca la expongas al navegador** ni la llames con un `userId` que venga
+> de un cliente sin verificar: con el token de servicio, auth-v2 confía en el
+> `userId` que le pasás. El `userId` tiene que salir de un vínculo que tu
+> servidor ya validó (p. ej. la cuenta de Telegram asociada al usuario).
+>
+> `@alexndh/auth/server` importa `server-only`, que lanza al importarse fuera
+> de la condición `react-server`. Dentro de Next (route handlers, server
+> actions) funciona; un proceso Node independiente necesita
+> `node --conditions=react-server`.
 
 ### Otros frameworks
 
@@ -218,7 +253,9 @@ try {
   importa desde un Client Component.
 - El `AUTH_SERVICE_TOKEN` nunca se envía al navegador.
 - Las llamadas servidor-servidor usan `AUTH_INTERNAL_URL` y tienen timeout.
-- El `userId` nunca se envía desde la app: auth-v2 lo deriva de la cookie.
+- En los flujos de navegador el `userId` nunca se envía desde la app: auth-v2
+  lo deriva de la cookie. La única excepción es `getUserAppAccess`,
+  servidor-a-servidor y autenticada con el token de servicio.
 - Un token de servicio pertenece a una sola app; pedir otra devuelve 403.
 - Ante error de red o 5xx, el SDK lanza `AuthServiceError`: la app debe
   responder 503 y **no** dejar pasar.

@@ -6,6 +6,7 @@ import type {
   Session,
   SessionUser,
   UserApp,
+  UserAppAccess,
   UserAppsResponse,
 } from "../types.js";
 import {
@@ -29,6 +30,8 @@ export { AuthError, AuthServiceError } from "./errors.js";
  *   permisos).
  * - `requireAuth()`: exige sesión válida.
  * - `requirePermission()`: exige sesión + permiso.
+ * - `getUserAppAccess(userId)`: acceso de un usuario por id, sin cookie. Solo
+ *   servidor-a-servidor (bots, jobs); nunca exponerlo al navegador.
  *
  * El módulo importa `server-only`: Next falla el build si alguien lo importa
  * desde un Client Component. Las credenciales (`AUTH_SERVICE_TOKEN`) nunca
@@ -80,44 +83,18 @@ export async function getServerSessionWithHeaders(
   return { session: data ?? null, setCookies };
 }
 
-/** Sesión tipada del usuario actual, o `null`. */
-export async function getServerSession(
-  options: ServerAuthOptions = {},
-): Promise<Session | null> {
-  return (await getServerSessionWithHeaders(options)).session;
-}
-
-/** Decisión de acceso + `Set-Cookie` de una posible renovación. */
-export async function getAppAccessWithHeaders(
-  options: AppAccessOptions = {},
-): Promise<{ access: AppAccess; setCookies: string[] }> {
+function resolveAppSlug(options: ServerAuthOptions): string {
   const appSlug = options.appSlug?.trim() || process.env.AUTH_APP_SLUG?.trim();
   if (!appSlug) {
     throw new AuthServiceError("Falta AUTH_APP_SLUG (o options.appSlug).");
   }
+  return appSlug;
+}
 
-  const serviceToken = resolveServiceToken(options);
-  const headers = resolveRequestHeaders(options);
-  const cookie = headers.get("cookie");
-  const base = resolveBaseUrl(options);
-
-  const { data, status, setCookies } = await fetchAuthJson<AppAccess>(
-    `${base}/api/internal/authorize`,
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${serviceToken}`,
-        ...(cookie ? { cookie } : {}),
-      },
-      body: JSON.stringify({
-        app: appSlug,
-        ...(options.permission ? { permission: options.permission } : {}),
-      }),
-    },
-    options,
-  );
-
+function assertAuthorizeResponse<T extends { authenticated: boolean; allowed: boolean }>(
+  data: T | null,
+  status: number,
+): asserts data is T {
   if (status === 401) {
     throw new AuthServiceError("El token de servicio fue rechazado.", { status });
   }
@@ -135,7 +112,43 @@ export async function getAppAccessWithHeaders(
   if (!data || typeof data.authenticated !== "boolean" || typeof data.allowed !== "boolean") {
     throw new AuthServiceError("Respuesta de autorización inválida.", { status });
   }
+}
 
+/** Sesión tipada del usuario actual, o `null`. */
+export async function getServerSession(
+  options: ServerAuthOptions = {},
+): Promise<Session | null> {
+  return (await getServerSessionWithHeaders(options)).session;
+}
+
+/** Decisión de acceso + `Set-Cookie` de una posible renovación. */
+export async function getAppAccessWithHeaders(
+  options: AppAccessOptions = {},
+): Promise<{ access: AppAccess; setCookies: string[] }> {
+  const appSlug = resolveAppSlug(options);
+  const serviceToken = resolveServiceToken(options);
+  const headers = resolveRequestHeaders(options);
+  const cookie = headers.get("cookie");
+  const base = resolveBaseUrl(options);
+
+  const { data, status, setCookies } = await fetchAuthJson<AppAccess | null>(
+    `${base}/api/internal/authorize`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${serviceToken}`,
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify({
+        app: appSlug,
+        ...(options.permission ? { permission: options.permission } : {}),
+      }),
+    },
+    options,
+  );
+
+  assertAuthorizeResponse(data, status);
   return { access: data, setCookies };
 }
 
@@ -144,6 +157,51 @@ export async function getAppAccess(
   options: AppAccessOptions = {},
 ): Promise<AppAccess> {
   return (await getAppAccessWithHeaders(options)).access;
+}
+
+/**
+ * Decisión de acceso a esta app para un usuario concreto, identificado por id.
+ *
+ * Solo servidor-a-servidor: para procesos sin sesión de navegador (un bot, un
+ * job). Se autentica con el token de servicio y NO envía cookie. Nunca la
+ * expongas al navegador ni aceptes el `userId` de un cliente sin verificarlo:
+ * quien la llama decide por quién pregunta.
+ *
+ * No lanza por falta de membresía o permiso: devuelve `allowed: false` con
+ * `reason`. Lanza `AuthServiceError` si el token es rechazado (401), no
+ * pertenece a la app (403), el auth falla o la respuesta es inválida.
+ */
+export async function getUserAppAccess(
+  userId: string,
+  options: AppAccessOptions = {},
+): Promise<UserAppAccess> {
+  if (typeof userId !== "string" || !userId.trim()) {
+    throw new AuthServiceError("El userId es obligatorio.");
+  }
+
+  const appSlug = resolveAppSlug(options);
+  const serviceToken = resolveServiceToken(options);
+  const base = resolveBaseUrl(options);
+
+  const { data, status } = await fetchAuthJson<UserAppAccess | null>(
+    `${base}/api/internal/authorize-user`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${serviceToken}`,
+      },
+      body: JSON.stringify({
+        app: appSlug,
+        userId: userId.trim(),
+        ...(options.permission ? { permission: options.permission } : {}),
+      }),
+    },
+    options,
+  );
+
+  assertAuthorizeResponse(data, status);
+  return data;
 }
 
 /**
