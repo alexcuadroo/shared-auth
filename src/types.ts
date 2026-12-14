@@ -96,6 +96,23 @@ export type AppAccess = {
   membership?: MembershipSnapshot;
 };
 
+/**
+ * Usuario devuelto por `POST /api/internal/authorize-user` (servidor-servidor,
+ * sin cookie). Garantiza `id` y `role`; el resto de campos puede faltar.
+ */
+export type ServiceAccessUser = Partial<Omit<AccessUser, "id">> & {
+  id: string;
+  role: PlatformRole;
+};
+
+/**
+ * Decisión de acceso de un usuario concreto, resuelta por `userId` con el
+ * token de servicio. Misma forma que `AppAccess` salvo `user`.
+ */
+export type UserAppAccess = Omit<AppAccess, "user"> & {
+  user?: ServiceAccessUser;
+};
+
 /** App accesible para el usuario, usada por la pantalla "Mis apps". */
 export type UserApp = {
   app: AppSnapshot & { domain: string | null };

@@ -25,6 +25,11 @@ import {
  */
 export type { AppAccessOptions, ServerAuthOptions } from "./index.js";
 export { AuthError, AuthServiceError } from "./index.js";
+/**
+ * Servidor-a-servidor, sin cookie: no necesita los headers de la request, así
+ * que se reexporta tal cual. Nunca exponerla al navegador.
+ */
+export { getUserAppAccess } from "./index.js";
 
 async function withHeaders<T extends ServerAuthOptions>(options: T): Promise<T> {
   if (options.headers) return options;
