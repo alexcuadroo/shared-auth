@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import * as serverEntry from "../src/server/index.js";
+import * as nodeEntry from "../src/server/node.js";
 import {
   AuthError,
   AuthServiceError,
@@ -639,4 +642,25 @@ test("getUserAppAccess rechaza una respuesta inválida", async () => {
       }),
     (error) => error instanceof AuthServiceError && /inválida/.test(error.message),
   );
+});
+
+test("server/node expone lo mismo que server, con las mismas clases de error", () => {
+  assert.deepEqual({ ...nodeEntry }, { ...serverEntry });
+});
+
+test("server/node carga sin --conditions=react-server; server no", () => {
+  // Proceso aparte: el de los tests ya corre con la condición activada.
+  const load = (file: string) =>
+    spawnSync(
+      process.execPath,
+      ["--import", "tsx", "--input-type=module", "-e", `await import("./src/server/${file}.ts")`],
+      { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "" } },
+    );
+
+  const node = load("node");
+  assert.equal(node.status, 0, node.stderr);
+
+  const server = load("index");
+  assert.notEqual(server.status, 0);
+  assert.match(server.stderr, /Client Component/);
 });

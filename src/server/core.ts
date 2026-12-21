@@ -24,7 +24,7 @@ export { AuthError, AuthServiceError } from "./errors.js";
  * Implementación del SDK de servidor, sin `server-only`.
  *
  * No se publica como entrypoint: `./index.ts` la expone con la barrera
- * `server-only` y `./node.ts` expone solo lo que necesita un proceso Node.
+ * `server-only` y `./node.ts` la expone sin ella, para procesos Node.
  */
 
 function isBanActive(user: SessionUser, now = Date.now()): boolean {
