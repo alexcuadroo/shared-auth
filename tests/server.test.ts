@@ -283,6 +283,149 @@ test("requireAuth lanza 403 si la cuenta está baneada", async () => {
   );
 });
 
+test("requireAuth falla cerrado si banExpires es ilegible", async () => {
+  const banned = {
+    ...session,
+    user: { ...session.user, banned: true, banExpires: "no-es-una-fecha" },
+  };
+  await assert.rejects(
+    () =>
+      requireAuth({
+        authUrl: AUTH_URL,
+        headers: cookieHeaders,
+        fetch: captureFetch(jsonResponse(banned)).fetchImpl,
+      }),
+    (error) => error instanceof AuthError && error.status === 403 && error.reason === "banned",
+  );
+});
+
+test("requireAuth deja pasar si el ban ya venció", async () => {
+  const expired = {
+    ...session,
+    user: { ...session.user, banned: true, banExpires: "2020-01-01T00:00:00.000Z" },
+  };
+  const result = await requireAuth({
+    authUrl: AUTH_URL,
+    headers: cookieHeaders,
+    fetch: captureFetch(jsonResponse(expired)).fetchImpl,
+  });
+  assert.equal(result.user.id, "u1");
+});
+
+test("getServerSession devuelve null si el servidor responde null", async () => {
+  const result = await getServerSession({
+    authUrl: AUTH_URL,
+    headers: cookieHeaders,
+    fetch: captureFetch(jsonResponse(null)).fetchImpl,
+  });
+  assert.equal(result, null);
+});
+
+for (const body of [{}, { session: session.session }, { user: session.user }, "texto", false]) {
+  test(`getServerSession rechaza una sesión inválida: ${JSON.stringify(body).slice(0, 30)}`, async () => {
+    await assert.rejects(
+      () =>
+        getServerSession({
+          authUrl: AUTH_URL,
+          headers: cookieHeaders,
+          fetch: captureFetch(jsonResponse(body)).fetchImpl,
+        }),
+      (error) => error instanceof AuthServiceError && /sesión inválida/.test(error.message),
+    );
+  });
+}
+
+test("getUserApps rechaza una respuesta sin la lista de apps", async () => {
+  for (const body of [null, { ok: true }]) {
+    await assert.rejects(
+      () =>
+        getUserApps({
+          authUrl: AUTH_URL,
+          serviceToken: "service-token",
+          headers: cookieHeaders,
+          fetch: captureFetch(jsonResponse(body)).fetchImpl,
+        }),
+      (error) => error instanceof AuthServiceError && /inválida/.test(error.message),
+    );
+  }
+});
+
+test("un permiso en blanco se rechaza sin llamar al servidor", async () => {
+  const { calls, fetchImpl } = captureFetch(jsonResponse(allowedAccess));
+  const options = {
+    authUrl: AUTH_URL,
+    appSlug: "auth-test",
+    serviceToken: "service-token",
+    headers: cookieHeaders,
+    fetch: fetchImpl,
+  };
+  for (const permission of ["", "   "]) {
+    for (const call of [
+      () => getAppAccess({ ...options, permission }),
+      () => getUserAppAccess("u1", { ...options, permission }),
+      () => requirePermission(permission, options),
+    ]) {
+      await assert.rejects(
+        call,
+        (error) => error instanceof AuthServiceError && /permiso/.test(error.message),
+      );
+    }
+  }
+  await assert.rejects(
+    () => requirePermission(undefined as unknown as string, options),
+    AuthServiceError,
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("un timeout leyendo el body lanza AuthServiceError", async () => {
+  const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const signal = init!.signal!;
+    // AbortSignal.timeout no mantiene vivo el proceso: hace falta otro timer.
+    const keepAlive = setTimeout(() => {}, 5_000);
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          signal.addEventListener("abort", () => {
+            clearTimeout(keepAlive);
+            controller.error(signal.reason);
+          });
+        },
+      }),
+    );
+  }) as typeof fetch;
+
+  await assert.rejects(
+    () =>
+      getServerSession({
+        authUrl: AUTH_URL,
+        headers: cookieHeaders,
+        timeoutMs: 20,
+        fetch: fetchImpl,
+      }),
+    (error) =>
+      error instanceof AuthServiceError &&
+      (error.cause as Error | undefined)?.name === "TimeoutError",
+  );
+});
+
+test("un 502 con HTML informa que falló el servicio, con su status", async () => {
+  await assert.rejects(
+    () =>
+      getAppAccess({
+        authUrl: AUTH_URL,
+        appSlug: "auth-test",
+        serviceToken: "service-token",
+        headers: cookieHeaders,
+        fetch: captureFetch(new Response("<html>Bad Gateway</html>", { status: 502 })).fetchImpl,
+      }),
+    (error) =>
+      error instanceof AuthServiceError &&
+      error.status === 502 &&
+      /falló al autorizar/.test(error.message),
+  );
+});
+
 test("requirePermission lanza 403 con el motivo cuando falta el permiso", async () => {
   const denied: AppAccess = {
     ...allowedAccess,
