@@ -106,12 +106,15 @@ export async function fetchAuthJson<T>(
       : DEFAULT_TIMEOUT_MS);
 
   let response: Response;
+  let text: string;
   try {
     response = await fetchImpl(url, {
       ...init,
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),
     });
+    // Dentro del try: el timeout también puede saltar leyendo el body.
+    text = await response.text();
   } catch (error) {
     throw new AuthServiceError(
       `No se pudo contactar el servicio de auth (${url}).`,
@@ -124,11 +127,14 @@ export async function fetchAuthJson<T>(
       ? response.headers.getSetCookie()
       : [];
 
-  const text = await response.text();
   let data: T;
   try {
     data = (text ? JSON.parse(text) : null) as T;
   } catch {
+    // Error de un proxy (p. ej. un 502 en HTML): que informe el `status`.
+    if (!response.ok) {
+      return { data: null as T, status: response.status, setCookies };
+    }
     throw new AuthServiceError("El servicio de auth devolvió JSON inválido.", {
       status: response.status,
     });

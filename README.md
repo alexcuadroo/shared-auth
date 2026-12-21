@@ -11,13 +11,27 @@ instancia de Better Auth ni acceso a PostgreSQL.
   de la request automáticamente).
 - **`@alexndh/auth/server`** → el mismo SDK para otros frameworks; hay que
   pasarle los headers de la petición.
-- **`getUserAppAccess(userId)`** (en ambos entrypoints de servidor) → acceso de
+- **`getUserAppAccess(userId)`** (en todos los entrypoints de servidor) → acceso de
   un usuario por id, sin cookie. Solo servidor-a-servidor.
+- **`@alexndh/auth/server/node`** → solo `getUserAppAccess` y los errores, para
+  procesos Node fuera de Next (bots, jobs).
+
+> ¿Venís de 0.1.x? Ver [Migrar de 0.1.x a 0.2.0](#migrar-de-01x-a-020).
+
+### Qué entrypoint usar
+
+| Dónde corre el código | Importar desde | `--conditions=react-server` |
+| --- | --- | --- |
+| Navegador | `@alexndh/auth/client` | no |
+| Next App Router (servidor) | `@alexndh/auth/server/next` | no, lo aplica Next |
+| Express, Hono u otro servidor Node, con cookie del usuario | `@alexndh/auth/server` | **sí** |
+| Bot o job Node, sin cookie, por `userId` | `@alexndh/auth/server/node` | no |
+| Solo tipos | `@alexndh/auth` (`import type`) | no |
 
 ## Instalación
 
-Una vez publicado, se instala desde el registry público de npm. No necesitás
-configurar un `.npmrc` especial ni usar un token de GitHub:
+Se instala desde el registry público de npm, sin `.npmrc` especial ni token de
+GitHub. Requiere Node 26 o superior.
 
 ```bash
 pnpm add @alexndh/auth
@@ -72,14 +86,20 @@ export function LoginForm() {
 }
 ```
 
-El cliente expone las operaciones estándar de Better Auth:
+Desde el dominio de una app funcionan estas operaciones de Better Auth:
 
 - `auth.signIn.email(...)`, `auth.signIn.username(...)`, `auth.signIn.social(...)`
 - `auth.signUp.email(...)`
 - `auth.signOut()`
 - `auth.getSession()`, `auth.useSession()`
-- `auth.updateUser(...)`
-- `auth.twoFactor.*`, `auth.passkey.*`
+- `auth.signIn.passkey()`
+- `auth.twoFactor.verifyTotp(...)`, `auth.twoFactor.verifyBackupCode(...)`
+
+El resto de los métodos existe en los tipos (`auth.updateUser`,
+`auth.twoFactor.enable`, `auth.passkey.addPasskey`, `auth.admin.*`, …), pero
+auth-v2 no les responde CORS: desde otro dominio el navegador los bloquea. Para
+editar la cuenta, enlazá a `NEXT_PUBLIC_AUTH_URL`. El origen de la app tiene que
+estar en los `trustedOrigins` de auth-v2.
 
 Si el login requiere 2FA, el cliente redirige por defecto a
 `${NEXT_PUBLIC_AUTH_URL}/2fa`. Se puede sobreescribir:
@@ -180,6 +200,9 @@ Todas aceptan `options` para override de `appSlug`, `headers`, `serviceToken`,
 `internalUrl`, `authUrl` y `timeoutMs`. Si se omiten, usan las variables de
 entorno.
 
+`permission` se puede omitir, pero no pasar vacío: un permiso en blanco lanza
+`AuthServiceError` en lugar de autorizar por la sola membresía.
+
 ### Acceso por `userId` (servidor-a-servidor)
 
 Para procesos **sin sesión de navegador** —p. ej. un bot de Telegram o un job
@@ -188,7 +211,7 @@ que actúa en nombre de un usuario ya identificado— `getUserAppAccess` consult
 body. No envía cookie.
 
 ```ts
-import { getUserAppAccess } from "@alexndh/auth/server";
+import { getUserAppAccess } from "@alexndh/auth/server/node";
 
 const access = await getUserAppAccess(userId, { permission: "ai.generate" });
 if (!access.allowed) {
@@ -207,21 +230,45 @@ pertenece a esta app, otro no-2xx o respuesta sin `authenticated`/`allowed` →
 > `userId` que le pasás. El `userId` tiene que salir de un vínculo que tu
 > servidor ya validó (p. ej. la cuenta de Telegram asociada al usuario).
 >
-> `@alexndh/auth/server` importa `server-only`, que lanza al importarse fuera
-> de la condición `react-server`. Dentro de Next (route handlers, server
-> actions) funciona; un proceso Node independiente necesita
-> `node --conditions=react-server`.
+> `@alexndh/auth/server/node` no importa `server-only`, así que Next no avisa
+> si termina en un Client Component. Usalo solo en procesos Node; dentro de
+> Next (route handlers, server actions) importá `getUserAppAccess` desde
+> `@alexndh/auth/server/next`.
 
 ### Otros frameworks
 
-Usá `@alexndh/auth/server` y pasá los headers de la petición:
+Usá `@alexndh/auth/server` y pasá los headers de la petición. Ejemplo con
+Express:
 
 ```ts
-import { getAppAccess } from "@alexndh/auth/server";
+import { getAppAccessWithHeaders } from "@alexndh/auth/server";
 
-const access = await getAppAccess({
-  headers: new Headers({ cookie: request.headers.cookie ?? "" }),
+app.use(async (req, res, next) => {
+  try {
+    const { access, setCookies } = await getAppAccessWithHeaders({
+      headers: new Headers({ cookie: req.headers.cookie ?? "" }),
+    });
+    // Si auth-v2 renovó la sesión, propagá la cookie al navegador.
+    for (const cookie of setCookies) res.append("set-cookie", cookie);
+
+    if (!access.authenticated) return res.status(401).json({ error: "no_session" });
+    if (!access.allowed) return res.status(403).json({ error: access.reason });
+
+    res.locals.access = access;
+  } catch (error) {
+    // AuthServiceError o cualquier otro fallo: fallar cerrado.
+    console.error("[auth]", error);
+    return res.status(503).json({ error: "auth_unavailable" });
+  }
+  next();
 });
+```
+
+Este entrypoint importa `server-only`, así que el proceso debe arrancar con la
+condición `react-server` (también en `dev`, tests y Dockerfile):
+
+```bash
+node --conditions=react-server server.js
 ```
 
 Sin `options.headers`, el SDK core lanza `AuthServiceError`: no inventa una
@@ -229,28 +276,49 @@ sesión ni deja pasar.
 
 ### Manejo de errores
 
-```ts
-import { AuthError, AuthServiceError } from "@alexndh/auth/server/next";
+```tsx
+import { redirect } from "next/navigation";
+import {
+  AuthError,
+  AuthServiceError,
+  requirePermission,
+} from "@alexndh/auth/server/next";
 
-try {
-  await requirePermission("users.read");
-} catch (error) {
-  if (error instanceof AuthError && error.status === 401) {
-    redirect(`${process.env.NEXT_PUBLIC_AUTH_URL}/login?redirect=${encodeURIComponent(path)}`);
+export default async function UsersPage() {
+  try {
+    await requirePermission("users.read");
+  } catch (error) {
+    if (error instanceof AuthError && error.status === 401) {
+      const back = encodeURIComponent("https://mi-app.edualex.uy/users");
+      redirect(`${process.env.NEXT_PUBLIC_AUTH_URL}/login?redirect=${back}`);
+    }
+    if (error instanceof AuthError) {
+      // 403: está autenticado pero no autorizado; no lo mandes al login.
+      return <p>No tenés acceso: {error.reason}</p>;
+    }
+    if (error instanceof AuthServiceError) {
+      // El auth no respondió o respondió mal: nunca dejar pasar.
+      return <p>Servicio no disponible. Probá de nuevo en unos minutos.</p>;
+    }
+    throw error;
   }
-  if (error instanceof AuthError && error.status === 403) {
-    // 403: no mostrar el login; el usuario está autenticado pero no autorizado.
-  }
-  if (error instanceof AuthServiceError) {
-    // 503: fallar cerrado, nunca dejar pasar.
-  }
+
+  return <main>Contenido protegido</main>;
 }
 ```
+
+- Toda rama del `catch` tiene que cortar (`return`, `redirect` o `throw`): si
+  no, el código protegido se ejecuta igual.
+- Decidí con `instanceof`, `status` y `reason`. El texto de `message` puede
+  cambiar entre versiones.
+- `getServerSession` y `getAppAccess` no lanzan por falta de sesión o permiso:
+  revisá `null`, `authenticated` y `allowed`.
 
 ## Seguridad
 
 - **`@alexndh/auth/server` importa `server-only`**: Next falla el build si se
   importa desde un Client Component.
+  `@alexndh/auth/server/node` no tiene esa barrera: es solo para procesos Node.
 - El `AUTH_SERVICE_TOKEN` nunca se envía al navegador.
 - Las llamadas servidor-servidor usan `AUTH_INTERNAL_URL` y tienen timeout.
 - En los flujos de navegador el `userId` nunca se envía desde la app: auth-v2
@@ -259,6 +327,62 @@ try {
 - Un token de servicio pertenece a una sola app; pedir otra devuelve 403.
 - Ante error de red o 5xx, el SDK lanza `AuthServiceError`: la app debe
   responder 503 y **no** dejar pasar.
+
+## Migrar de 0.1.x a 0.2.0
+
+**No es obligatorio migrar.** Las versiones 0.1.x siguen funcionando: auth-v2 usa
+los mismos endpoints, tokens, cookies y variables de entorno. Se recomienda
+actualizar porque 0.2.0 corrige casos en los que el SDK no fallaba cerrado.
+
+Un rango `^0.1.x` **no** instala 0.2.0; hay que cambiarlo a mano:
+
+```bash
+pnpm add @alexndh/auth@^0.2.0
+```
+
+No se quitó ni renombró ninguna función, tipo ni entrypoint.
+
+### Cambios de comportamiento
+
+| Situación | 0.1.x | 0.2.0 |
+| --- | --- | --- |
+| `permission: ""` o solo espacios | `""` se omitía y autorizaba por la sola membresía | `AuthServiceError`, sin llamar al servidor |
+| Usuario baneado con `banExpires` ilegible, en `requireAuth` | dejaba pasar | `AuthError(403, "banned")` |
+| La sesión llega sin `session` o sin `user.id` | `TypeError` o datos incompletos | `AuthServiceError` |
+| `getUserApps` recibe una respuesta sin `apps` | `[]` | `AuthServiceError` |
+| Timeout mientras se lee la respuesta | `TimeoutError` | `AuthServiceError`, con el original en `cause` |
+| Error de un proxy en HTML (p. ej. 502) | `AuthServiceError` "JSON inválido" | `AuthServiceError` "El servicio de auth falló…", mismo `status` |
+
+### Novedades
+
+- `@alexndh/auth/server/node`: `getUserAppAccess` sin
+  `--conditions=react-server`.
+- Ya no se exige una versión de pnpm a quien instala el paquete. Node sigue
+  siendo `>=26`.
+
+### Qué revisar en cada app
+
+1. **`package.json`**: la versión pasa a `^0.2.0`. Si la app usa el nombre viejo
+   `@alexcuadroo/auth`, cambialo por `@alexndh/auth` en dependencias, imports,
+   configuración y Dockerfile, y quitá el `.npmrc` y el token de GitHub Packages
+   si no los usa otro paquete.
+2. **Permisos**: buscá valores de `permission` que puedan quedar en blanco, como
+   una variable de entorno sin definir con `?? ""`. Para pedir solo acceso a la
+   app, omití `permission` o pasá `undefined`.
+3. **Errores**: todo `catch` alrededor del SDK debe responder 503 ante
+   `AuthServiceError` y no dejar pasar. Si había un manejo especial de
+   `TimeoutError` o `TypeError` que venían del SDK, ya no hace falta.
+4. **Mensajes**: si algún código o test compara `error.message`, pasalo a
+   `instanceof`, `status` o `reason`.
+5. **`getUserApps`**: si se llama fuera de un `try`, ahora puede lanzar donde
+   antes devolvía `[]`.
+6. **`--conditions=react-server`**: **no lo quites** si el proceso importa
+   `@alexndh/auth/server`. Solo sobra en un proceso cuyo único import de servidor
+   sea `@alexndh/auth/server/node`.
+
+Si la app no cae en ninguno de estos puntos, alcanza con cambiar la versión.
+Después corré typecheck y tests, y probá a mano: sin sesión (401), sin permiso
+(403) y con el auth caído (503).
 
 ## Desarrollo
 
@@ -271,15 +395,13 @@ pnpm build
 
 ## Publicación
 
-```bash
-pnpm login
-pnpm whoami
-pnpm publish --access public
-```
-
-El usuario de npm debe tener acceso al scope `@alexndh`. El paquete está
-configurado para publicarse en `registry.npmjs.org` con acceso público. No
-requiere credenciales ni configuración de GitHub Packages.
+1. Actualizá `version` en `package.json` y mergeá a `main`.
+2. Creá un release en GitHub con el tag `v<version>`. Si no coincide con
+   `package.json`, el workflow falla.
+3. `.github/workflows/publish.yml` corre typecheck, tests y build, y ejecuta
+   `npm stage publish` con trusted publishing: no hace falta un token de npm.
+4. Aprobá la versión en npm: queda en espera hasta que un mantenedor del scope
+   `@alexndh` la confirma.
 
 ## Fuera de alcance
 

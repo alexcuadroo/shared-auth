@@ -1,6 +1,6 @@
 {
   "name": "@alexndh/auth",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "SDK de autenticación y autorización para aplicaciones del ecosistema edualex.uy",
   "license": "MIT",
   "private": false,
@@ -45,6 +45,10 @@
       "types": "./dist/server/next.d.ts",
       "import": "./dist/server/next.js"
     },
+    "./server/node": {
+      "types": "./dist/server/node.d.ts",
+      "import": "./dist/server/node.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -53,7 +57,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --conditions=react-server --import tsx --test \"tests/*.test.ts\"",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "pnpm clean && pnpm build"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.29",
@@ -81,9 +85,9 @@
     "typescript": "7.0.2"
   },
   "engines": {
-    "node": ">=26",
-    "pnpm": ">=12"
+    "node": ">=26"
   },
+  "packageManager": "pnpm@12.30.1",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
