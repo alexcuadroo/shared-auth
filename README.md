@@ -9,12 +9,12 @@ instancia de Better Auth ni acceso a PostgreSQL.
 - **`@alexndh/auth/server/next`** → `getServerSession`, `getAppAccess`,
   `requireAuth` y `requirePermission` para Next App Router (toma los headers
   de la request automáticamente).
-- **`@alexndh/auth/server`** → el mismo SDK para otros frameworks; hay que
-  pasarle los headers de la petición.
+- **`@alexndh/auth/server/node`** → el mismo SDK para servidores Node fuera de
+  Next (Express, Hono, bots, jobs); hay que pasarle los headers de la petición.
+- **`@alexndh/auth/server`** → igual que el anterior, pero con la barrera
+  `server-only`: exige `node --conditions=react-server`.
 - **`getUserAppAccess(userId)`** (en todos los entrypoints de servidor) → acceso de
   un usuario por id, sin cookie. Solo servidor-a-servidor.
-- **`@alexndh/auth/server/node`** → solo `getUserAppAccess` y los errores, para
-  procesos Node fuera de Next (bots, jobs).
 
 > ¿Venís de 0.1.x? Ver [Migrar de 0.1.x a 0.2.0](#migrar-de-01x-a-020).
 
@@ -24,8 +24,9 @@ instancia de Better Auth ni acceso a PostgreSQL.
 | --- | --- | --- |
 | Navegador | `@alexndh/auth/client` | no |
 | Next App Router (servidor) | `@alexndh/auth/server/next` | no, lo aplica Next |
-| Express, Hono u otro servidor Node, con cookie del usuario | `@alexndh/auth/server` | **sí** |
+| Express, Hono u otro servidor Node, con cookie del usuario | `@alexndh/auth/server/node` | no |
 | Bot o job Node, sin cookie, por `userId` | `@alexndh/auth/server/node` | no |
+| Servidor Node que ya usaba el SDK 0.1.x | `@alexndh/auth/server` (sigue funcionando) | **sí** |
 | Solo tipos | `@alexndh/auth` (`import type`) | no |
 
 ## Instalación
@@ -231,17 +232,17 @@ pertenece a esta app, otro no-2xx o respuesta sin `authenticated`/`allowed` →
 > servidor ya validó (p. ej. la cuenta de Telegram asociada al usuario).
 >
 > `@alexndh/auth/server/node` no importa `server-only`, así que Next no avisa
-> si termina en un Client Component. Usalo solo en procesos Node; dentro de
+> si termina en código de navegador. Usalo solo en procesos Node; dentro de
 > Next (route handlers, server actions) importá `getUserAppAccess` desde
 > `@alexndh/auth/server/next`.
 
 ### Otros frameworks
 
-Usá `@alexndh/auth/server` y pasá los headers de la petición. Ejemplo con
+Usá `@alexndh/auth/server/node` y pasá los headers de la petición. Ejemplo con
 Express:
 
 ```ts
-import { getAppAccessWithHeaders } from "@alexndh/auth/server";
+import { getAppAccessWithHeaders } from "@alexndh/auth/server/node";
 
 app.use(async (req, res, next) => {
   try {
@@ -264,8 +265,9 @@ app.use(async (req, res, next) => {
 });
 ```
 
-Este entrypoint importa `server-only`, así que el proceso debe arrancar con la
-condición `react-server` (también en `dev`, tests y Dockerfile):
+`@alexndh/auth/server` tiene la misma API, pero importa `server-only`: el proceso
+debe arrancar con la condición `react-server` (también en `dev`, tests y
+Dockerfile):
 
 ```bash
 node --conditions=react-server server.js
@@ -355,8 +357,8 @@ No se quitó ni renombró ninguna función, tipo ni entrypoint.
 
 ### Novedades
 
-- `@alexndh/auth/server/node`: `getUserAppAccess` sin
-  `--conditions=react-server`.
+- `@alexndh/auth/server/node`: la misma API que `@alexndh/auth/server`, sin
+  necesitar `--conditions=react-server`.
 - Ya no se exige una versión de pnpm a quien instala el paquete. Node sigue
   siendo `>=26`.
 
@@ -376,9 +378,13 @@ No se quitó ni renombró ninguna función, tipo ni entrypoint.
    `instanceof`, `status` o `reason`.
 5. **`getUserApps`**: si se llama fuera de un `try`, ahora puede lanzar donde
    antes devolvía `[]`.
-6. **`--conditions=react-server`**: **no lo quites** si el proceso importa
-   `@alexndh/auth/server`. Solo sobra en un proceso cuyo único import de servidor
-   sea `@alexndh/auth/server/node`.
+6. **`--conditions=react-server`** (opcional, solo servidores Node fuera de Next):
+   se puede dejar de usar. Primero cambiá **todos** los imports de
+   `@alexndh/auth/server` por `@alexndh/auth/server/node`, incluidos los
+   `import()` dinámicos y los de tipos. Después quitá el flag de `package.json`,
+   Dockerfile, CI y tests, junto con los stubs de `server-only`, salvo que otra
+   dependencia los necesite. Si queda algún import de `@alexndh/auth/server`,
+   **no quites el flag**: el proceso fallaría al arrancar.
 
 Si la app no cae en ninguno de estos puntos, alcanza con cambiar la versión.
 Después corré typecheck y tests, y probá a mano: sin sesión (401), sin permiso

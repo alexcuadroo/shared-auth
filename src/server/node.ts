@@ -1,11 +1,8 @@
 /**
- * Entrypoint para procesos Node sin navegador ni Next (bots, jobs).
+ * Entrypoint para procesos Node fuera de Next (Express, Hono, bots, jobs).
  *
- * No importa `server-only`, así que funciona sin
+ * Misma API que `@alexndh/auth/server`, pero sin `server-only`: funciona sin
  * `node --conditions=react-server`. A cambio, no tiene la barrera de build
- * contra Client Components: dentro de Next usá `@alexndh/auth/server/next`.
+ * contra código de navegador: dentro de Next usá `@alexndh/auth/server/next`.
  */
-export { getUserAppAccess } from "./core.js";
-export { AuthError, AuthServiceError } from "./errors.js";
-export type { AppAccessOptions, ServerAuthOptions } from "./config.js";
-export type { UserAppAccess } from "../types.js";
+export * from "./core.js";
